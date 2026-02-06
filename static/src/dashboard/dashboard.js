@@ -1,4 +1,5 @@
 /** @odoo-module **/
+
 import { registry } from "@web/core/registry";
 import { Component, onWillStart, useState } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
@@ -9,9 +10,18 @@ export class ProjectDashboard extends Component {
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
-        this.allTasks = []; // Holds the master list
+
+        this.allTasks = [];
+
         this.state = useState({
-            groups: { new: [], in_progress: [], done: [], due_soon: [], overdue: [], urgent: [] }
+            groups: {
+                new: [],
+                in_progress: [],
+                done: [],
+                due_soon: [],
+                overdue: [],
+                urgent: []
+            }
         });
 
         onWillStart(async () => {
@@ -21,44 +31,75 @@ export class ProjectDashboard extends Component {
 
     async loadData() {
         this.allTasks = await this.orm.searchRead(
-            "project.task", 
-            [], 
-            ["name", "project_id", "date_deadline", "stage_id", "is_urgent", "user_ids"]
+            "project.task",
+            [],
+            [
+                "name",
+                "project_id",
+                "date_deadline",
+                "create_date",
+                "stage_id",
+                "state",
+                "is_urgent",
+                "user_ids"
+            ]
         );
-        this.filterTasks(""); // Initial group sorting
+        this.filterTasks("");
     }
 
-    // This function runs every time the user types
     onSearchInput(ev) {
-        const searchTerm = ev.target.value.toLowerCase();
-        this.filterTasks(searchTerm);
+        this.filterTasks(ev.target.value.toLowerCase());
     }
 
     filterTasks(term) {
-        const { DateTime } = luxon; 
-        const today = DateTime.now().startOf('day');
+        const { DateTime } = luxon;
+        const today = DateTime.now().startOf("day");
         const soon = today.plus({ days: 3 });
 
-        const g = { new: [], in_progress: [], done: [], due_soon: [], overdue: [], urgent: [] };
+        const g = {
+            new: [],
+            in_progress: [],
+            done: [],
+            due_soon: [],
+            overdue: [],
+            urgent: []
+        };
 
         this.allTasks.forEach(task => {
-            const matchesSearch = task.name.toLowerCase().includes(term);
-            if (!matchesSearch) return; 
+            if (term && !task.name.toLowerCase().includes(term)) return;
 
-            const deadline = task.date_deadline ? DateTime.fromSQL(task.date_deadline).startOf('day') : null;
-            const stage = task.stage_id ? task.stage_id[1].toLowerCase() : '';
+            const state = task.state || "";
+            const deadline = task.date_deadline
+                ? DateTime.fromSQL(task.date_deadline).startOf("day")
+                : null;
 
-            if (stage.includes('new')) g.new.push(task);
-            else if (stage.includes('progress')) g.in_progress.push(task);
-            else if (stage.includes('done')) g.done.push(task);
+            // DONE
+            const isDone = state === "1_done";  
 
-            if (task.is_urgent === true) g.urgent.push(task);
-            
-            if (deadline && stage !== 'done') {
+            if (isDone) {
+                g.done.push(task);
+            }
+            // NEW
+            else if (state === "04_waiting_normal" || state === "02_changes_requested") {
+                g.new.push(task);
+            }
+            // IN PROGRESS
+            else if (state === "01_in_progress") {
+                g.in_progress.push(task);
+            }
+
+            // URGENT
+            if (task.is_urgent) {
+                g.urgent.push(task);
+            }
+
+            // DEADLINES (ignore done)
+            if (!isDone && deadline) {
                 if (deadline < today) g.overdue.push(task);
                 else if (deadline <= soon) g.due_soon.push(task);
             }
         });
+
         this.state.groups = g;
     }
 
@@ -73,4 +114,7 @@ export class ProjectDashboard extends Component {
     }
 }
 
-registry.category("actions").add("custom_project_updates.dashboard", ProjectDashboard);
+registry.category("actions").add(
+    "custom_project_updates.dashboard",
+    ProjectDashboard
+);
