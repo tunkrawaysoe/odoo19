@@ -1,0 +1,17 @@
+<odoo>
+    <record id="seq_student" model="ir.sequence">
+        <field name="name">Student Number</field>
+        <field name="code">bss.student</field>
+        <field name="prefix">STD/</field>
+        <field name="padding">4</field>
+        <field name="number_increment">1</field>
+    </record>
+
+    <record id="seq_attendance" model="ir.sequence">
+        <field name="name">Attendance Number</field>
+        <field name="code">bss.attendance</field>
+        <field name="prefix">ATD/%(year)s/%(month)s/</field>
+        <field name="padding">4</field>
+        <field name="number_increment">1</field>
+    </record>
+</odoo>
